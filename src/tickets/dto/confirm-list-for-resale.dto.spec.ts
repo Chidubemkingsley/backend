@@ -5,7 +5,8 @@ import { ConfirmListForResaleDto } from './confirm-list-for-resale.dto';
 const PRICE = '2500000';
 const SIGNED_XDR = 'AAAAAgAAAAA=';
 const TX_HASH = 'a'.repeat(64);
-const EXPIRES_AT = '2030-01-01T18:00:00.000Z';
+/** A date ~30 days from "now" that will always be in the valid future window. */
+const EXPIRES_AT = new Date(Date.now() + 30 * 24 * 60 * 60 * 1_000).toISOString();
 
 /** Mirrors the global ValidationPipe, so unknown keys count as invalid here too. */
 const PIPE_OPTIONS = { whitelist: true, forbidNonWhitelisted: true };
@@ -28,7 +29,7 @@ describe('ConfirmListForResaleDto', () => {
       expect(await validate(build(), PIPE_OPTIONS)).toHaveLength(0);
     });
 
-    it('accepts an ISO-8601 expiresAt and a hex txHash', async () => {
+    it('accepts an ISO-8601 expiresAt within one year and a hex txHash', async () => {
       expect(
         await validate(
           build({ expiresAt: EXPIRES_AT, txHash: TX_HASH }),
@@ -64,6 +65,8 @@ describe('ConfirmListForResaleDto', () => {
       ['not a date', 'tomorrow'],
       ['an impossible calendar date', '2030-13-45T00:00:00.000Z'],
       ['a unix timestamp number', 1_900_000_000],
+      ['in the past', new Date(Date.now() - 1_000).toISOString()],
+      ['more than one year from now', new Date(Date.now() + 366 * 24 * 60 * 60 * 1_000).toISOString()],
     ])('rejects an expiresAt that is %s', async (_label, expiresAt) => {
       expect(await invalidProperties(build({ expiresAt }))).toContain(
         'expiresAt',
