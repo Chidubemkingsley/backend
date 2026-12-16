@@ -1537,10 +1537,14 @@ export class TicketsService {
     }
   }
 
-  findMine(userId: string, status?: TicketStatus) {
+  findMine(userId: string, status?: TicketStatus, eventStatus?: EventStatus) {
     // #213 — (ownerId, status) is covered by "Ticket_ownerId_status_idx".
     return this.prisma.ticket.findMany({
-      where: { ownerId: userId, ...(status ? { status } : {}) },
+      where: {
+        ownerId: userId,
+        ...(status ? { status } : {}),
+        ...(eventStatus ? { event: { status: eventStatus } } : {}),
+      },
       include: { event: true, ticketType: true },
       orderBy: { createdAt: 'desc' },
     });
