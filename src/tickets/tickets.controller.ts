@@ -81,7 +81,7 @@ export class TicketsController {
     @CurrentUser() user: CurrentUserPayload,
     @Query() query: MyTicketsQueryDto,
   ) {
-    return this.ticketsService.findMine(user.userId, query.status);
+    return this.ticketsService.findMine(user.userId, query.status, query.eventStatus);
   }
 
   @Get('verify/:qrSecret')
