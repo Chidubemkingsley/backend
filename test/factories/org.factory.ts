@@ -1,3 +1,4 @@
+import { Keypair } from '@stellar/stellar-sdk';
 import type { Organization } from '@prisma/client';
 
 let counter = 0;
@@ -12,7 +13,7 @@ export function createOrganization(
     name: `Test Org ${n}`,
     slug: `test-org-${n}`,
     industry: 'CONCERTS',
-    stellarAccount: 'G'.repeat(56),
+    stellarAccount: Keypair.random().publicKey(),
     logoUrl: null,
     websiteUrl: null,
     defaultMaxResaleMultiplierBps: 11_000,
