@@ -5,8 +5,11 @@
  * found, unless it's on the allowlist.
  *
  * Allowlisting a vulnerability is a deliberate, reviewed exception (e.g.
- * no fix is available yet and the affected code path is unused) — add its
- * GHSA id to `scripts/audit-allowlist.json` along with a reason.
+ * no fix is available yet and the affected code path is unused). Each entry
+ * in `scripts/audit-allowlist.json` must include (#807):
+ *   - "id"        — the advisory id reported by `npm audit`
+ *   - "reason"    — why the vulnerability is accepted (non-empty string)
+ *   - "expiresAt" — YYYY-MM-DD review date; build fails once this date passes
  */
 
 const { execSync } = require("child_process");
@@ -116,8 +119,9 @@ function main() {
       );
     }
     console.error(
-      "\nFix the dependency, or add the advisory id to scripts/audit-allowlist.json with a documented reason.",
+      "\nFix the dependency, or add the advisory id to scripts/audit-allowlist.json with:",
     );
+    console.error('  { "id": "<advisory-id>", "reason": "<why it is safe>", "expiresAt": "YYYY-MM-DD" }');
     process.exit(1);
   }
 
