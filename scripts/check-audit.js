@@ -5,8 +5,11 @@
  * found, unless it's on the allowlist.
  *
  * Allowlisting a vulnerability is a deliberate, reviewed exception (e.g.
- * no fix is available yet and the affected code path is unused) — add its
- * GHSA id to `scripts/audit-allowlist.json` along with a reason.
+ * no fix is available yet and the affected code path is unused). Each entry
+ * in `scripts/audit-allowlist.json` must include (#807):
+ *   - "id"        — the advisory id reported by `npm audit`
+ *   - "reason"    — why the vulnerability is accepted (non-empty string)
+ *   - "expiresAt" — YYYY-MM-DD review date; build fails once this date passes
  */
 
 const { execSync } = require("child_process");
@@ -20,6 +23,33 @@ const ALLOWLIST_PATH = path.join(__dirname, "audit-allowlist.json");
 function loadAllowlist() {
   if (!fs.existsSync(ALLOWLIST_PATH)) return {};
   const entries = JSON.parse(fs.readFileSync(ALLOWLIST_PATH, "utf-8"));
+
+  const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+  const problems = [];
+
+  for (const entry of entries) {
+    if (!entry.id) {
+      problems.push(`allowlist entry missing required "id" field`);
+      continue;
+    }
+    if (!entry.reason || !entry.reason.trim()) {
+      problems.push(`allowlist entry ${entry.id}: missing required "reason" field (#807)`);
+    }
+    if (!entry.expiresAt) {
+      problems.push(`allowlist entry ${entry.id}: missing required "expiresAt" field — add a review date (#807)`);
+    } else if (entry.expiresAt <= today) {
+      problems.push(
+        `allowlist entry ${entry.id} expired on ${entry.expiresAt} — review whether it is still valid and update "expiresAt" (#807)`,
+      );
+    }
+  }
+
+  if (problems.length > 0) {
+    console.error("audit-allowlist.json validation failed:");
+    for (const p of problems) console.error(`  - ${p}`);
+    process.exit(1);
+  }
+
   return Object.fromEntries(entries.map((e) => [e.id, e.reason]));
 }
 
@@ -89,8 +119,9 @@ function main() {
       );
     }
     console.error(
-      "\nFix the dependency, or add the advisory id to scripts/audit-allowlist.json with a documented reason.",
+      "\nFix the dependency, or add the advisory id to scripts/audit-allowlist.json with:",
     );
+    console.error('  { "id": "<advisory-id>", "reason": "<why it is safe>", "expiresAt": "YYYY-MM-DD" }');
     process.exit(1);
   }
 
