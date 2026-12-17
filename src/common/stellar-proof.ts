@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { Keypair } from '@stellar/stellar-sdk';
+import { Prisma } from '@prisma/client';
 import { createHash, randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -58,7 +59,7 @@ export function verifySignedMessage(
 
 /** Creates a challenge for `userId` to sign and returns the exact message to sign. */
 export async function issueStellarChallenge(
-  prisma: PrismaService,
+  prisma: PrismaService | Prisma.TransactionClient,
   userId: string,
   purpose: string,
   publicKey: string,
@@ -78,9 +79,13 @@ export async function issueStellarChallenge(
  * Throws unless `signature` is a valid signature by `publicKey` over an
  * unused, unexpired challenge issued to `userId` for `purpose`. A matching
  * challenge is marked used, so each proof can be redeemed only once.
+ *
+ * Accepts either a plain `PrismaService` or a `Prisma.TransactionClient` so
+ * callers can include the proof check inside an atomic `$transaction` block
+ * and avoid the TOCTOU race described in #781.
  */
 export async function consumeStellarProof(
-  prisma: PrismaService,
+  prisma: PrismaService | Prisma.TransactionClient,
   userId: string,
   purpose: string,
   publicKey: string,

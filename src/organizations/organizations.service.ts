@@ -26,15 +26,19 @@ export class OrganizationsService {
 
   async create(userId: string, dto: CreateOrganizationDto) {
     const slug = await this.resolveSlug(dto);
-    await consumeStellarProof(
-      this.prisma,
-      userId,
-      STELLAR_PROOF_PURPOSE.ORGANIZATION_ACCOUNT,
-      dto.stellarAccount,
-      dto.stellarAccountSignature,
-    );
 
+    // #781 — consume the proof inside the transaction so the proof-mark and
+    // the organization row are written atomically.  Two concurrent requests
+    // that both pass the signature check can no longer both succeed: the
+    // second will find the challenge already marked used and throw.
     const org = await this.prisma.$transaction(async (tx) => {
+      await consumeStellarProof(
+        tx,
+        userId,
+        STELLAR_PROOF_PURPOSE.ORGANIZATION_ACCOUNT,
+        dto.stellarAccount,
+        dto.stellarAccountSignature,
+      );
       const created = await tx.organization.create({
         data: {
           name: dto.name,

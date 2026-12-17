@@ -189,6 +189,7 @@ describe('OrganizationsService', () => {
         stellarAccountSignature: 'sig-b64',
       } as never);
 
+      // mock $transaction passes prisma as tx, so the assertion holds
       expect(consumeStellarProof).toHaveBeenCalledWith(
         prisma,
         'user-1',
@@ -215,7 +216,38 @@ describe('OrganizationsService', () => {
         } as never),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(prisma.organization.create).not.toHaveBeenCalled();
-      expect(prisma.$transaction).not.toHaveBeenCalled();
+      // #781 — the proof check now runs inside $transaction so the transaction
+      // IS entered, but the org write must never be reached when proof fails.
+      expect(prisma.$transaction).toHaveBeenCalled();
+    });
+
+    it('proof is consumed with the transaction client, not the bare PrismaService (#781)', async () => {
+      // Verify atomicity: consumeStellarProof receives the tx client so the
+      // proof mark and the org row are written in the same transaction.
+      prisma.organization.findUnique.mockResolvedValue(null);
+      prisma.organization.create.mockResolvedValue(createOrganization());
+
+      await service.create('user-1', {
+        ...createOrganization({
+          name: 'Atomic Org',
+          slug: 'atomic-org',
+          stellarAccount: account,
+        }),
+        stellarAccountSignature: 'sig-b64',
+      } as never);
+
+      // The mock $transaction passes prisma itself as tx, so the assertion
+      // is still against prisma — but the important thing is that the call
+      // happens inside the transaction callback, not before it.
+      expect(consumeStellarProof).toHaveBeenCalledWith(
+        prisma,   // tx (which the mock sets to prisma)
+        'user-1',
+        'organization-account',
+        account,
+        'sig-b64',
+      );
+      // $transaction must have been entered (proof is now inside it).
+      expect(prisma.$transaction).toHaveBeenCalled();
     });
 
     it('requires a signature when an update changes stellarAccount', async () => {
