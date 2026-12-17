@@ -19,7 +19,11 @@ export const API_PREFIX_EXCLUDED_ROUTES = [
 export const API_PREFIX_PATTERN =
   /^(\/?(?!\.\.?(?:\/|$))[A-Za-z0-9._~-]+(\/(?!\.\.?(?:\/|$))[A-Za-z0-9._~-]+)*\/?)?$/;
 
-/** Strips surrounding slashes; returns `undefined` for an empty prefix. */
+/**
+ * Strips surrounding slashes and whitespace; returns `undefined` for an empty
+ * prefix. Trailing-slash stripping prevents double-slash URLs like
+ * `/api/v1//events` when a misconfigured `API_PREFIX=api/v1/` is passed (#775).
+ */
 export function normalizeApiPrefix(raw?: string): string | undefined {
   const prefix = (raw ?? '').trim().replace(/^\/+|\/+$/g, '');
   return prefix.length > 0 ? prefix : undefined;
