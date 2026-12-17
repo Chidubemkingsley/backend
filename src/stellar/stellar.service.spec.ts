@@ -416,7 +416,7 @@ describe('StellarService (contract-mock harness)', () => {
       expect(server.getTransaction).toHaveBeenCalledWith(TX_HASH);
     });
 
-    it('retries TRY_AGAIN_LATER with backoff and succeeds when subsequent attempt returns PENDING (#384)', async () => {
+    it('retries TRY_AGAIN_LATER with a fixed 2 s delay and succeeds when subsequent attempt returns PENDING (#384)', async () => {
       const { service, server } = createStellarHarness();
       const signed = await signedIssueEnvelope(service);
       jest.useFakeTimers();
@@ -429,7 +429,7 @@ describe('StellarService (contract-mock harness)', () => {
       );
 
       const pending = service.submitSignedTransaction(signed);
-      await jest.advanceTimersByTimeAsync(1_000);
+      await jest.advanceTimersByTimeAsync(2_000);
 
       await expect(pending).resolves.toEqual({
         result: CHAIN_TICKET_ID,
