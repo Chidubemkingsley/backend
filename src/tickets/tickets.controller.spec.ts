@@ -814,6 +814,36 @@ describe('TicketsController', () => {
         .expect(400);
     });
 
+    it('POST /resale/:listingId/price returns 400 when price exceeds cap (#817)', async () => {
+      const { BadRequestException } = await import('@nestjs/common');
+      service.buildUpdateResalePriceTx.mockRejectedValue(
+        new BadRequestException(
+          "Resale price exceeds the event's anti-scalping cap of 1100",
+        ),
+      );
+      const res = await http()
+        .post('/tickets/resale/l1/price')
+        .set(AUTH)
+        .send({ price: '9999' })
+        .expect(400);
+      expect(res.body.message).toMatch(/anti-scalping cap/);
+    });
+
+    it('PATCH /resale/:listingId/price returns 400 when price exceeds cap (#817)', async () => {
+      const { BadRequestException } = await import('@nestjs/common');
+      service.updateResalePrice.mockRejectedValue(
+        new BadRequestException(
+          "Resale price exceeds the event's anti-scalping cap of 1100",
+        ),
+      );
+      const res = await http()
+        .patch('/tickets/resale/l1/price')
+        .set(AUTH)
+        .send({ price: '9999', signedXdr: 'AAAA' })
+        .expect(400);
+      expect(res.body.message).toMatch(/anti-scalping cap/);
+    });
+
     it('POST /resale/cancel-expired triggers cancellation', async () => {
       service.cancelExpiredListings.mockResolvedValue({ cancelled: 3 });
       const res = await http()
