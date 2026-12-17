@@ -10,6 +10,12 @@
  *
  * Idempotent: each resource is upserted on its natural unique key, so
  * running the script more than once is safe.
+ *
+ * Sequence reset (#786): after seeding, all PostgreSQL sequences owned by a
+ * table column are advanced to at least the maximum value already present in
+ * that column.  The current schema uses UUID PKs exclusively (no sequences),
+ * so this is a no-op today — but it makes the seed safe for future tables
+ * that add integer PKs with @default(autoincrement()).
  */
 
 import {
@@ -137,12 +143,43 @@ async function main() {
     },
   });
 
+  // ── 7. Reset PostgreSQL sequences (#786) ────────────────────────────────
+  // After upserting rows with explicit IDs, any sequence owned by a table
+  // column must be advanced to at least the current maximum so the next
+  // INSERT does not collide.  The query finds every sequence that is "owned"
+  // by a column (i.e. created by SERIAL / BIGSERIAL / @default(autoincrement()))
+  // and calls setval() to bring it up to the column's current max.
+  //
+  // With the present UUID-only schema this returns zero rows and is a no-op.
+  // It becomes load-bearing the moment any migration adds an integer PK.
+  const sequences = await prisma.$queryRaw<
+    { sequence: string; table: string; column: string }[]
+  >`
+    SELECT
+      quote_ident(n.nspname) || '.' || quote_ident(s.relname) AS sequence,
+      quote_ident(t.relname)                                   AS table,
+      quote_ident(a.attname)                                   AS column
+    FROM pg_class s
+    JOIN pg_depend      d ON d.objid     = s.oid AND d.deptype = 'a'
+    JOIN pg_class       t ON t.oid       = d.refobjid
+    JOIN pg_attribute   a ON a.attrelid  = t.oid AND a.attnum = d.refobjsubid
+    JOIN pg_namespace   n ON n.oid       = s.relnamespace
+    WHERE s.relkind = 'S'
+  `;
+
+  for (const { sequence, table, column } of sequences) {
+    await prisma.$executeRawUnsafe(
+      `SELECT setval('${sequence}', COALESCE((SELECT MAX(${column}) FROM ${table}), 1))`,
+    );
+  }
+
   console.log(`✅  Seed complete.
   Attendee  : alice@example.com        (password: Password123!)
   Organiser : organiser@example.com    (password: Password123!)
   Org       : ${org.name} (slug: ${org.slug})
   Event     : ${event.name} @ ${event.venue}
-  Attendee id: ${attendee.id}`);
+  Attendee id: ${attendee.id}
+  Sequences reset: ${sequences.length}`);
 }
 
 main()
