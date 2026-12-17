@@ -26,6 +26,7 @@ import {
   OrgMemberRole,
 } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { resetAllSequences } from '../src/common/utils/db-sequences';
 
 const prisma = new PrismaClient();
 
@@ -144,34 +145,7 @@ async function main() {
   });
 
   // ── 7. Reset PostgreSQL sequences (#786) ────────────────────────────────
-  // After upserting rows with explicit IDs, any sequence owned by a table
-  // column must be advanced to at least the current maximum so the next
-  // INSERT does not collide.  The query finds every sequence that is "owned"
-  // by a column (i.e. created by SERIAL / BIGSERIAL / @default(autoincrement()))
-  // and calls setval() to bring it up to the column's current max.
-  //
-  // With the present UUID-only schema this returns zero rows and is a no-op.
-  // It becomes load-bearing the moment any migration adds an integer PK.
-  const sequences = await prisma.$queryRaw<
-    { sequence: string; table: string; column: string }[]
-  >`
-    SELECT
-      quote_ident(n.nspname) || '.' || quote_ident(s.relname) AS sequence,
-      quote_ident(t.relname)                                   AS table,
-      quote_ident(a.attname)                                   AS column
-    FROM pg_class s
-    JOIN pg_depend      d ON d.objid     = s.oid AND d.deptype = 'a'
-    JOIN pg_class       t ON t.oid       = d.refobjid
-    JOIN pg_attribute   a ON a.attrelid  = t.oid AND a.attnum = d.refobjsubid
-    JOIN pg_namespace   n ON n.oid       = s.relnamespace
-    WHERE s.relkind = 'S'
-  `;
-
-  for (const { sequence, table, column } of sequences) {
-    await prisma.$executeRawUnsafe(
-      `SELECT setval('${sequence}', COALESCE((SELECT MAX(${column}) FROM ${table}), 1))`,
-    );
-  }
+  const resetCount = await resetAllSequences(prisma);
 
   console.log(`✅  Seed complete.
   Attendee  : alice@example.com        (password: Password123!)
@@ -179,7 +153,7 @@ async function main() {
   Org       : ${org.name} (slug: ${org.slug})
   Event     : ${event.name} @ ${event.venue}
   Attendee id: ${attendee.id}
-  Sequences reset: ${sequences.length}`);
+  Sequences reset: ${resetCount}`);
 }
 
 main()
