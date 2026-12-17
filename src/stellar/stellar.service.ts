@@ -120,8 +120,8 @@ const POLL_INTERVAL_MS = 1_000;
 /** #384 — Max retry attempts when `sendTransaction` returns TRY_AGAIN_LATER. */
 const MAX_SUBMIT_RETRIES = 3;
 
-/** #384 — Initial backoff delay in ms when retrying TRY_AGAIN_LATER. */
-const INITIAL_SUBMIT_BACKOFF_MS = 1_000;
+/** #384 — Fixed delay in ms between TRY_AGAIN_LATER retries. */
+const SUBMIT_RETRY_DELAY_MS = 2_000;
 
 /** #145 — Default per-call Soroban RPC timeout. Override with SOROBAN_RPC_TIMEOUT_MS. */
 const DEFAULT_RPC_TIMEOUT_MS = 10_000;
@@ -577,7 +577,6 @@ export class StellarService {
 
     let sendResult: rpc.Api.SendTransactionResponse | undefined;
     let attempts = 0;
-    let delay = INITIAL_SUBMIT_BACKOFF_MS;
 
     while (attempts <= MAX_SUBMIT_RETRIES) {
       sendResult = await this.rpcCall(() => this.server.sendTransaction(tx));
@@ -586,10 +585,11 @@ export class StellarService {
         attempts++;
         if (attempts <= MAX_SUBMIT_RETRIES) {
           this.logger.warn(
-            `Soroban RPC returned TRY_AGAIN_LATER for tx ${txHash} (attempt ${attempts}/${MAX_SUBMIT_RETRIES}); retrying in ${delay}ms`,
+            `Soroban RPC returned TRY_AGAIN_LATER for tx ${txHash} (attempt ${attempts}/${MAX_SUBMIT_RETRIES}); retrying in ${SUBMIT_RETRY_DELAY_MS}ms`,
           );
-          await new Promise((resolve) => setTimeout(resolve, delay));
-          delay = Math.min(delay * 2, 4_000);
+          await new Promise((resolve) =>
+            setTimeout(resolve, SUBMIT_RETRY_DELAY_MS),
+          );
           continue;
         }
         throw new Error(
