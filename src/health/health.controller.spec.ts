@@ -6,6 +6,7 @@ import { HealthController } from './health.controller';
 import { HealthService } from './health.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { StellarService } from '../stellar/stellar.service';
+import { HeartbeatJob, HEARTBEAT_INTERVAL_SECONDS } from '../scheduler/heartbeat.job';
 
 describe('HealthController', () => {
   let app: INestApplication;
@@ -25,6 +26,7 @@ describe('HealthController', () => {
       controllers: [HealthController],
       providers: [
         HealthService,
+        HeartbeatJob,
         {
           provide: PrismaService,
           useValue: prismaService,
@@ -91,6 +93,28 @@ describe('HealthController', () => {
           database: 'disconnected',
         }),
       );
+    });
+  });
+
+  describe('GET /health/scheduler (#792)', () => {
+    beforeEach(() => {
+      HeartbeatJob.lastRunAt = null;
+    });
+
+    it('returns intervalSeconds and null lastRunAt before the first tick', async () => {
+      const res = await request(server).get('/health/scheduler').expect(200);
+      expect(res.body).toEqual({
+        intervalSeconds: HEARTBEAT_INTERVAL_SECONDS,
+        lastRunAt: null,
+      });
+    });
+
+    it('returns lastRunAt after a heartbeat tick', async () => {
+      new HeartbeatJob().run();
+      const res = await request(server).get('/health/scheduler').expect(200);
+      expect(res.body.intervalSeconds).toBe(HEARTBEAT_INTERVAL_SECONDS);
+      expect(typeof res.body.lastRunAt).toBe('string');
+      expect(new Date(res.body.lastRunAt).getTime()).not.toBeNaN();
     });
   });
 

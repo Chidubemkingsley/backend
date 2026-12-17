@@ -1,12 +1,17 @@
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { StellarService } from '../stellar/stellar.service';
+import {
+  HeartbeatJob,
+  HEARTBEAT_INTERVAL_SECONDS,
+} from '../scheduler/heartbeat.job';
 
 @Injectable()
 export class HealthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly stellar: StellarService,
+    @Optional() private readonly heartbeatJob: HeartbeatJob | null = null,
   ) {}
 
   /** Terminus-style RPC health indicator (#147): up/down plus latency. */
@@ -43,5 +48,13 @@ export class HealthService {
         message: 'Database connection failed',
       });
     }
+  }
+
+  /** #792 — reports whether the scheduler heartbeat is running and when it last fired. */
+  getScheduler() {
+    return {
+      intervalSeconds: HEARTBEAT_INTERVAL_SECONDS,
+      lastRunAt: this.heartbeatJob?.lastRunAt ?? null,
+    };
   }
 }

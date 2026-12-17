@@ -24,4 +24,9 @@ export class HealthController {
   getRpc() {
     return this.healthService.getRpc();
   }
+
+  @Get('scheduler')
+  getScheduler() {
+    return this.healthService.getScheduler();
+  }
 }
