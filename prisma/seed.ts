@@ -10,6 +10,12 @@
  *
  * Idempotent: each resource is upserted on its natural unique key, so
  * running the script more than once is safe.
+ *
+ * Sequence reset (#786): after seeding, all PostgreSQL sequences owned by a
+ * table column are advanced to at least the maximum value already present in
+ * that column.  The current schema uses UUID PKs exclusively (no sequences),
+ * so this is a no-op today — but it makes the seed safe for future tables
+ * that add integer PKs with @default(autoincrement()).
  */
 
 import {
@@ -20,6 +26,7 @@ import {
   OrgMemberRole,
 } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { resetAllSequences } from '../src/common/utils/db-sequences';
 
 const prisma = new PrismaClient();
 
@@ -137,12 +144,16 @@ async function main() {
     },
   });
 
+  // ── 7. Reset PostgreSQL sequences (#786) ────────────────────────────────
+  const resetCount = await resetAllSequences(prisma);
+
   console.log(`✅  Seed complete.
   Attendee  : alice@example.com        (password: Password123!)
   Organiser : organiser@example.com    (password: Password123!)
   Org       : ${org.name} (slug: ${org.slug})
   Event     : ${event.name} @ ${event.venue}
-  Attendee id: ${attendee.id}`);
+  Attendee id: ${attendee.id}
+  Sequences reset: ${resetCount}`);
 }
 
 main()
