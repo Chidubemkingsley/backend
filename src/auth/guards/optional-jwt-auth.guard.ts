@@ -12,7 +12,10 @@ import { AuthGuard } from '@nestjs/passport';
  */
 @Injectable()
 export class OptionalJwtAuthGuard extends AuthGuard('jwt') {
-  handleRequest<TUser = unknown>(err: unknown, user: TUser): TUser | null {
-    return err || !user ? null : user;
+  // Swallow every token failure (missing, malformed, expired) and treat the
+  // caller as anonymous rather than throwing 401. The base AuthGuard re-throws
+  // any truthy `err` value returned here, so we must ignore it explicitly.
+  handleRequest<TUser = unknown>(_err: unknown, user: TUser): TUser | null {
+    return user || null;
   }
 }
