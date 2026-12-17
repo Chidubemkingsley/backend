@@ -48,6 +48,10 @@ describe('normalizeApiPrefix', () => {
     ['', undefined],
     ['/', undefined],
     [undefined, undefined],
+    // #775 — trailing slash must be stripped to avoid double-slash routes
+    ['api/v1/', 'api/v1'],
+    ['api/', 'api'],
+    ['api/v1//', 'api/v1'],
   ])('normalizes %p to %p', (raw, expected) => {
     expect(normalizeApiPrefix(raw)).toBe(expected);
   });
@@ -93,5 +97,17 @@ describe('applyApiPrefix', () => {
 
     await request(server).get('/events').expect(200);
     await request(server).get('/health').expect(200);
+  });
+
+  // #775 — a trailing slash in the configured prefix must not produce
+  // double-slash routes like /api/v1//events.
+  it('trailing slash in configured prefix does not produce double-slash routes', async () => {
+    app = await createApp('api/v1/');
+    const server = app.getHttpServer();
+
+    // Normalised route must work
+    await request(server).get('/api/v1/events').expect(200);
+    // Double-slash variant must NOT work (would indicate the slash was not stripped)
+    await request(server).get('/api/v1//events').expect(404);
   });
 });
