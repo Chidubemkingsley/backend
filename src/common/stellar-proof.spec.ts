@@ -5,6 +5,7 @@ import {
   buildChallengeMessage,
   consumeStellarProof,
   issueStellarChallenge,
+  CHALLENGE_TTL_MS,
   STELLAR_PROOF_PURPOSE,
   verifySignedMessage,
 } from './stellar-proof';
@@ -99,8 +100,8 @@ describe('stellar-proof (#595 / #596)', () => {
         buildChallengeMessage(purpose, owner.publicKey(), data.nonce),
       );
       const ttl = expiresAt.getTime() - Date.now();
-      expect(ttl).toBeGreaterThan(4 * 60 * 1000);
-      expect(ttl).toBeLessThanOrEqual(5 * 60 * 1000);
+      expect(ttl).toBeGreaterThan(CHALLENGE_TTL_MS - 60_000);
+      expect(ttl).toBeLessThanOrEqual(CHALLENGE_TTL_MS);
     });
   });
 
