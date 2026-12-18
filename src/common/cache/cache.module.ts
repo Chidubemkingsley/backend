@@ -36,7 +36,8 @@ export async function createCacheStore(
 ): Promise<CacheStore> {
   const driver = config.get<string>('CACHE_DRIVER', 'memory');
   if (driver !== 'redis') {
-    return new MemoryCacheStore();
+    const maxEntries = config.get<number>('CACHE_MAX_ENTRIES', 10_000);
+    return new MemoryCacheStore(maxEntries);
   }
 
   const url = config.get<string>('REDIS_URL');
