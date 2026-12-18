@@ -361,6 +361,28 @@ describe('WaitlistService', () => {
       expect(checkSpy).toHaveBeenCalledTimes(3);
     });
 
+    it('calling startCron twice does not leak the previous interval', () => {
+      const checkSpy = jest
+        .spyOn(service, 'checkExpiredOffers')
+        .mockResolvedValue({ expiredCount: 0, rolledForwardCount: 0 });
+
+      service.startCron();
+      // First call: 1 immediate check + 1 after 60s = 2 total
+      jest.advanceTimersByTime(60_000);
+      expect(checkSpy).toHaveBeenCalledTimes(2);
+
+      // Re-start without stopping — should clear the old interval first
+      service.startCron();
+      // 1 immediate check on re-start = 3 total so far
+      expect(checkSpy).toHaveBeenCalledTimes(3);
+
+      jest.advanceTimersByTime(60_000);
+      // Only 1 more tick (not 2) proves the old interval was cleared
+      expect(checkSpy).toHaveBeenCalledTimes(4);
+
+      service.stopCron();
+    });
+
     it('handles errors during checkExpiredOffers gracefully without throwing', async () => {
       jest
         .spyOn(service, 'rollForwardExpiredOffers')
