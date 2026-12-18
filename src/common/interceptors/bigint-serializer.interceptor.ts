@@ -38,6 +38,10 @@ export class BigIntSerializerInterceptor implements NestInterceptor {
       return value.toString();
     }
 
+    if (typeof value === 'number' && !Number.isSafeInteger(value) && Number.isFinite(value)) {
+      return value.toString();
+    }
+
     if (value instanceof Date) {
       return value;
     }
