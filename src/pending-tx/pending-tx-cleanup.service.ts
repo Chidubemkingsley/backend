@@ -7,10 +7,16 @@ import { PendingTxService } from './pending-tx.service';
 const DEFAULT_CLEANUP_INTERVAL_MINUTES = 15;
 const CLEANUP_JOB_NAME = 'pending-tx-cleanup';
 
+/** After this many back-to-back failures, the health indicator flips to degraded. */
+export const CLEANUP_FAILURE_THRESHOLD = 3;
+
 /** Periodically deletes expired `PendingTx` rows so they don't accumulate. */
 @Injectable()
 export class PendingTxCleanupService implements OnModuleInit {
   private readonly logger = new Logger(PendingTxCleanupService.name);
+
+  consecutiveFailures = 0;
+  lastFailureAt: Date | null = null;
 
   constructor(
     private readonly pendingTx: PendingTxService,
@@ -44,9 +50,18 @@ export class PendingTxCleanupService implements OnModuleInit {
           `Cleaned up ${deletedCount} expired pending transaction(s).`,
         );
       }
+      this.consecutiveFailures = 0;
       return deletedCount;
     } catch (err) {
+      this.consecutiveFailures += 1;
+      this.lastFailureAt = new Date();
       this.logger.error('Failed to clean up expired pending transactions', err);
+      if (this.consecutiveFailures >= CLEANUP_FAILURE_THRESHOLD) {
+        this.logger.warn(
+          `Pending-TX cleanup has failed ${this.consecutiveFailures} consecutive time(s) — ` +
+            'health endpoint reports degraded status.',
+        );
+      }
       return 0;
     }
   }
