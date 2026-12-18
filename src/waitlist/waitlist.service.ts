@@ -35,6 +35,7 @@ export class WaitlistService implements OnModuleInit, OnModuleDestroy {
   }
 
   startCron() {
+    this.stopCron();
     void this.checkExpiredOffers();
     this.timer = setInterval(() => {
       void this.checkExpiredOffers();
