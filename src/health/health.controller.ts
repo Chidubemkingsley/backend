@@ -29,4 +29,9 @@ export class HealthController {
   getScheduler() {
     return this.healthService.getScheduler();
   }
+
+  @Get('cleanup')
+  getCleanup() {
+    return this.healthService.getCleanup();
+  }
 }

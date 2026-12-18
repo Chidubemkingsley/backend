@@ -6,6 +6,6 @@ import { PendingTxCleanupService } from './pending-tx-cleanup.service';
 @Module({
   imports: [ScheduleModule.forRoot()],
   providers: [PendingTxService, PendingTxCleanupService],
-  exports: [PendingTxService],
+  exports: [PendingTxService, PendingTxCleanupService],
 })
 export class PendingTxModule {}

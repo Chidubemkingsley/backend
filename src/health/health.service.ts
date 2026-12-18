@@ -5,6 +5,10 @@ import {
   HeartbeatJob,
   HEARTBEAT_INTERVAL_SECONDS,
 } from '../scheduler/heartbeat.job';
+import {
+  PendingTxCleanupService,
+  CLEANUP_FAILURE_THRESHOLD,
+} from '../pending-tx/pending-tx-cleanup.service';
 
 @Injectable()
 export class HealthService {
@@ -12,6 +16,7 @@ export class HealthService {
     private readonly prisma: PrismaService,
     private readonly stellar: StellarService,
     @Optional() private readonly heartbeatJob: HeartbeatJob | null = null,
+    @Optional() private readonly cleanupService: PendingTxCleanupService | null = null,
   ) {}
 
   /** Terminus-style RPC health indicator (#147): up/down plus latency. */
@@ -55,6 +60,19 @@ export class HealthService {
     return {
       intervalSeconds: HEARTBEAT_INTERVAL_SECONDS,
       lastRunAt: this.heartbeatJob?.lastRunAt ?? null,
+    };
+  }
+
+  /** #744 — reports consecutive cleanup failures; status is 'degraded' once threshold is reached. */
+  getCleanup() {
+    const consecutiveFailures = this.cleanupService?.consecutiveFailures ?? 0;
+    const lastFailureAt = this.cleanupService?.lastFailureAt ?? null;
+    const degraded = consecutiveFailures >= CLEANUP_FAILURE_THRESHOLD;
+    return {
+      status: degraded ? 'degraded' : 'ok',
+      consecutiveFailures,
+      failureThreshold: CLEANUP_FAILURE_THRESHOLD,
+      lastFailureAt,
     };
   }
 }
